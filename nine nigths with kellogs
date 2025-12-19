@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nine Nights with Kellogg's - Pro Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Special+Elite&display=swap');
+
+        :root {
+            --crt-green: #22c55e;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #000;
+            color: #eee;
+            font-family: 'Special Elite', system-ui;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        .office-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            background: 
+                radial-gradient(circle at center, transparent 30%, black 100%),
+                linear-gradient(to bottom, #1a1a1a 0%, #050505 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            perspective: 1000px;
+        }
+
+        /* Hallways */
+        .hallway {
+            position: absolute;
+            top: 20%;
+            width: 25%;
+            height: 60%;
+            background: #000;
+            border: 2px solid #111;
+            overflow: hidden;
+        }
+        .hallway.left { left: 5%; transform: rotateY(30deg); }
+        .hallway.right { right: 5%; transform: rotateY(-30deg); }
+
+        /* Doors */
+        .door-panel {
+            position: absolute;
+            top: -100%;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(to right, #333, #444, #333);
+            border-bottom: 10px solid #222;
+            z-index: 15;
+            transition: top 0.3s ease-in;
+        }
+        .door-closed { top: 0 !important; }
+
+        .door-light-beam {
+            position: absolute;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at center, rgba(255,255,200,0.3) 0%, transparent 70%);
+            opacity: 0;
+            transition: opacity 0.1s;
+            pointer-events: none;
+            z-index: 10;
+        }
+        .light-active { opacity: 1 !important; }
+
+        /* Monitor Frame */
+        .monitor-frame {
+            position: absolute;
+            bottom: -360px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 600px;
+            height: 400px;
+            background: #222;
+            border: 15px solid #111;
+            border-radius: 40px 40px 0 0;
+            transition: bottom 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 100;
+            cursor: pointer;
+        }
+        .monitor-frame.up { bottom: -20px; }
+
+        .screen-content {
+            width: 100%;
+            height: 100%;
+            background: #050805;
+            border-radius: 20px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .crt-static {
+            position: absolute;
+            inset: 0;
+            background: url('https://media.giphy.com/media/oEI9uWUicGuu4/giphy.gif');
+            opacity: 0.05;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        /* Office Buttons */
+        .button-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            background: #222;
+            padding: 8px;
+            border: 2px solid #444;
+            border-radius: 8px;
+        }
+        .panel-btn {
+            width: 65px;
+            height: 45px;
+            background: #333;
+            border: 4px solid #555;
+            border-radius: 4px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: bold;
+            color: #aaa;
+        }
+        .btn-light.active-light { background: #facc15; box-shadow: 0 0 15px #facc15; color: black; }
+        .btn-door.active-door { background: #ef4444; box-shadow: 0 0 15px #ef4444; color: white; }
+
+        .poodle-sprite-cam {
+            filter: grayscale(1) brightness(0.3) contrast(1.2);
+            opacity: 0.6;
+        }
+
+        #jumpscare-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: black;
+            z-index: 2000;
+            display: none;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .cam-btn-active {
+            background-color: var(--crt-green) !important;
+            color: black !important;
+            box-shadow: 0 0 10px var(--crt-green);
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container" class="office-container">
+    <!-- Main Game UI -->
+    <div class="absolute top-8 left-10 z-50">
+        <p class="text-sm tracking-widest opacity-50">NOCHE <span id="night-num">1</span></p>
+        <h1 class="text-2xl font-bold">NINE NIGHTS</h1>
+    </div>
+
+    <div class="absolute top-8 right-10 z-50 text-right">
+        <p class="text-4xl font-bold" id="clock">12 AM</p>
+        <p class="text-lg">PODER: <span id="power-val">100</span>%</p>
+    </div>
+
+    <!-- Office Scene -->
+    <div class="relative w-full h-full flex items-center justify-center overflow-hidden">
+        <div class="hallway left">
+            <div id="door-left" class="door-panel"></div>
+            <div id="light-beam-left" class="door-light-beam"></div>
+            <div id="anim-left" class="absolute bottom-0 left-0 hidden">
+                <!-- Arroz in the door -->
+                <svg width="200" height="300" viewBox="0 0 200 300"><circle cx="100" cy="80" r="60" fill="#eee" /><circle cx="70" cy="70" r="10" fill="red" /><circle cx="130" cy="70" r="10" fill="red" /><rect x="60" y="140" width="80" height="160" rx="40" fill="#fff" /></svg>
+            </div>
+        </div>
+
+        <div class="relative z-10 text-center">
+            <div class="w-[400px] h-[250px] border-8 border-[#222] rounded bg-[#0a0a0a] flex items-center justify-center">
+                <p class="text-[#1a1a1a] font-black text-6xl">KELLOGG'S</p>
+            </div>
+        </div>
+
+        <div class="hallway right">
+            <div id="door-right" class="door-panel"></div>
+            <div id="light-beam-right" class="door-light-beam"></div>
+            <div id="anim-right" class="absolute bottom-0 right-0 hidden">
+                <!-- Pata in the door -->
+                <svg width="200" height="300" viewBox="0 0 200 300"><circle cx="100" cy="80" r="60" fill="#eee" /><circle cx="70" cy="70" r="10" fill="red" /><circle cx="130" cy="70" r="10" fill="red" /><rect x="60" y="140" width="80" height="160" rx="40" fill="#fff" /><rect x="100" y="250" width="30" height="50" fill="red" /></svg>
+            </div>
+        </div>
+
+        <!-- Office Door/Light Controls -->
+        <div class="absolute left-[28%] bottom-[35%] z-30 button-group">
+            <div id="btn-door-left" class="panel-btn btn-door" onclick="toggleDoor('left')">DOOR</div>
+            <div id="btn-light-left" class="panel-btn btn-light" onclick="toggleLight('left')">LIGHT</div>
+        </div>
+
+        <div class="absolute right-[28%] bottom-[35%] z-30 button-group">
+            <div id="btn-door-right" class="panel-btn btn-door" onclick="toggleDoor('right')">DOOR</div>
+            <div id="btn-light-right" class="panel-btn btn-light" onclick="toggleLight('right')">LIGHT</div>
+        </div>
+    </div>
+
+    <!-- Monitor UI -->
+    <div id="monitor-ui" class="monitor-frame" onclick="toggleMonitor()">
+        <div class="screen-content">
+            <div class="crt-static"></div>
+            <div id="cam-display" class="w-full h-full flex items-center justify-center relative">
+                <div id="cam-render" class="w-full h-full flex items-center justify-center"></div>
+                <div class="absolute top-5 left-5 text-green-500 font-bold text-lg" id="cam-name">CAM 01</div>
+                <div class="absolute top-5 right-5 text-red-600 animate-pulse font-bold text-xs">● REC</div>
+                
+                <!-- Camera Buttons -->
+                <div class="absolute bottom-8 right-8 grid grid-cols-2 gap-2">
+                    <button onclick="event.stopPropagation(); changeCam(1)" id="c-btn-1" class="bg-black/80 border border-green-500 text-green-500 px-4 py-2 text-sm cam-btn-active">CAM 1</button>
+                    <button onclick="event.stopPropagation(); changeCam(2)" id="c-btn-2" class="bg-black/80 border border-green-500 text-green-500 px-4 py-2 text-sm">CAM 2</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Start/Intro Screen -->
+    <div id="start-screen" class="fixed inset-0 bg-black z-[1000] flex flex-col items-center justify-center overflow-hidden">
+        <div class="absolute inset-0 opacity-20 pointer-events-none bg-[url('https://media.giphy.com/media/oEI9uWUicGuu4/giphy.gif')]"></div>
+        <div class="relative z-10 text-center">
+            <p class="text-red-600 tracking-[10px] text-xs mb-2">SISTEMA DE SEGURIDAD V.4.0</p>
+            <h1 class="text-6xl font-black mb-4">NINE NIGHTS</h1>
+            <h2 class="text-2xl font-bold text-zinc-500 mb-12">WITH KELLOGG'S</h2>
+            
+            <div class="border-y border-zinc-800 py-6 mb-12 px-10">
+                <p class="text-zinc-400 text-xs max-w-sm">ADVERTENCIA: Esta instalación no se hace responsable por traumas, desapariciones o accidentes caninos durante el turno nocturno.</p>
+            </div>
+
+            <button onclick="startGame()" class="px-12 py-4 border-2 border-white text-white font-bold hover:bg-white hover:text-black transition-all transform hover:scale-105">
+                ACEPTAR CONTRATO
+            </button>
+        </div>
+    </div>
+
+    <!-- Jumpscare/Game Over Overlay -->
+    <div id="jumpscare-overlay">
+        <div id="scare-box" class="text-center">
+            <h1 class="text-white text-4xl font-black mb-4 tracking-tighter">CONEXIÓN PERDIDA</h1>
+            <p class="text-red-600 text-xs">EL EMPLEADO HA DEJADO DE RESPONDER</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    let state = {
+        power: 100, hour: 0, night: 1, isMonitorUp: false, currentCam: 1,
+        lights: { left: false, right: false }, doors: { left: false, right: false },
+        poodles: { arroz: { pos: 1 }, pata: { pos: 2 } }, 
+        gameOver: false
+    };
+
+    const SVGS = {
+        arroz: `<svg class="poodle-sprite-cam" width="150" height="200" viewBox="0 0 200 300"><circle cx="100" cy="80" r="60" fill="white" /><rect x="60" y="140" width="80" height="160" rx="40" fill="white" /></svg>`,
+        pata: `<svg class="poodle-sprite-cam" width="150" height="200" viewBox="0 0 200 300"><circle cx="100" cy="80" r="60" fill="white" /><rect x="60" y="140" width="80" height="160" rx="40" fill="white" /><rect x="100" y="250" width="30" height="50" fill="white" /></svg>`
+    };
+
+    function startGame() {
+        document.getElementById('start-screen').style.display = 'none';
+        setInterval(mainLoop, 100);
+        setInterval(iaMove, 6000);
+        setInterval(() => {
+            if(state.gameOver) return;
+            state.hour++;
+            if(state.hour === 6) {
+                state.gameOver = true;
+                alert("6 AM - SOBREVIVISTE AL TURNO");
+                location.reload();
+            }
+            document.getElementById('clock').innerText = state.hour + " AM";
+        }, 50000); // 50 seconds = 1 hour in-game
+    }
+
+    function mainLoop() {
+        if(state.gameOver) return;
+        
+        // Power consumption calculation
+        let usage = 1 + (state.isMonitorUp?1:0) + (state.lights.left?1:0) + (state.lights.right?1:0) + (state.doors.left?2:0) + (state.doors.right?2:0);
+        state.power -= usage * 0.012;
+        
+        if(state.power <= 0) {
+            state.gameOver = true;
+            document.body.innerHTML = "<div style='background:black; color:red; height:100vh; display:flex; align-items:center; justify-content:center; flex-direction:column'><h1>APAGÓN TOTAL</h1><p>Has fallado a la peluquería.</p></div>";
+            setTimeout(() => location.reload(), 3000);
+        }
+
+        document.getElementById('power-val').innerText = Math.floor(state.power);
+        
+        // Office visual updates (Poodles at the door)
+        document.getElementById('anim-left').style.display = (state.poodles.arroz.pos === 0 && state.lights.left) ? 'block' : 'none';
+        document.getElementById('anim-right').style.display = (state.poodles.pata.pos === 5 && state.lights.right) ? 'block' : 'none';
+        
+        if(state.isMonitorUp) renderCam();
+    }
+
+    function toggleDoor(s) {
+        state.doors[s] = !state.doors[s];
+        document.getElementById(`door-${s}`).classList.toggle('door-closed');
+        document.getElementById(`btn-door-${s}`).classList.toggle('active-door');
+    }
+
+    function toggleLight(s) {
+        state.lights[s] = !state.lights[s];
+        document.getElementById(`light-beam-${s}`).classList.toggle('light-active');
+        document.getElementById(`btn-light-${s}`).classList.toggle('active-light');
+    }
+
+    function toggleMonitor() {
+        state.isMonitorUp = !state.isMonitorUp;
+        document.getElementById('monitor-ui').classList.toggle('up');
+        if(state.isMonitorUp) renderCam();
+    }
+
+    function changeCam(n) {
+        state.currentCam = n;
+        document.getElementById('cam-name').innerText = "CAM 0" + n;
+        document.getElementById('c-btn-1').classList.toggle('cam-btn-active', n === 1);
+        document.getElementById('c-btn-2').classList.toggle('cam-btn-active', n === 2);
+        renderCam();
+    }
+
+    function renderCam() {
+        const target = document.getElementById('cam-render');
+        target.innerHTML = "";
+        // Check if Arroz or Pata are in the currently viewed camera
+        if(state.poodles.arroz.pos === state.currentCam) target.innerHTML += SVGS.arroz;
+        if(state.poodles.pata.pos === state.currentCam) target.innerHTML += SVGS.pata;
+    }
+
+    function iaMove() {
+        if(state.gameOver) return;
+        
+        // AI Logic for Arroz (Left Side)
+        if(Math.random() > 0.4) {
+            if(state.poodles.arroz.pos === 1) state.poodles.arroz.pos = 0; // Moves to door
+            else if(state.poodles.arroz.pos === 0) {
+                if(!state.doors.left) triggerJumpscare();
+                else state.poodles.arroz.pos = 1; // Door is shut, moves back
+            }
+        }
+        
+        // AI Logic for Pata (Right Side)
+        if(Math.random() > 0.4) {
+            if(state.poodles.pata.pos === 2) state.poodles.pata.pos = 5; // Moves to door
+            else if(state.poodles.pata.pos === 5) {
+                if(!state.doors.right) triggerJumpscare();
+                else state.poodles.pata.pos = 2; // Door is shut, moves back
+            }
+        }
+    }
+
+    function triggerJumpscare() {
+        state.gameOver = true;
+        document.getElementById('jumpscare-overlay').style.display = 'flex';
+        // Hide monitor if it's up
+        document.getElementById('monitor-ui').classList.remove('up');
+        setTimeout(() => location.reload(), 4000);
+    }
+</script>
+</body>
+</html>
